@@ -15,6 +15,8 @@ export class DiegeticHUD {
     this.elPrompt = document.getElementById('interact-prompt');
     this.elWhisper = document.getElementById('narrative-whisper');
     this.elObjective = document.getElementById('objective-line');
+    this.elChecklist = document.getElementById('mission-checklist');
+    this._lastChecklistKey = '';
   }
 
   setAct(num, title) {
@@ -28,6 +30,20 @@ export class DiegeticHUD {
     if (objective !== undefined) this.elObjective.textContent = objective;
   }
 
+  setChecklist(items) {
+    if (!this.elChecklist) return;
+    const key = items.map((i) => `${i.done ? '1' : '0'}:${i.label}`).join('|');
+    if (key === this._lastChecklistKey) return;
+    this._lastChecklistKey = key;
+
+    this.elChecklist.innerHTML = items
+      .map(
+        (item) =>
+          `<div class="mission-step ${item.done ? 'done' : ''}"><span>${item.done ? '✓' : '◇'}</span><span>${item.label}</span></div>`
+      )
+      .join('');
+  }
+
   setInteractPrompt(text) {
     if (text) {
       this.elPrompt.textContent = text;
@@ -38,12 +54,10 @@ export class DiegeticHUD {
   }
 
   update({ stamina, alertLevel, hasPathogen, pathogenCharge, inSlowMo, fps }) {
-    // Wing stamina hum arc (circumference = 113.1)
     const s = Math.max(0, Math.min(1, stamina));
     this.elStaminaArc.style.strokeDashoffset = (113.1 * (1 - s)).toFixed(2);
     this.elStaminaFill.style.width = `${Math.round(s * 100)}%`;
 
-    // Pathogen charge glow arc (circumference = 131.95)
     if (hasPathogen) {
       this.elPathogenPill.style.display = 'flex';
       const p = Math.max(0, Math.min(1, pathogenCharge));
@@ -56,12 +70,10 @@ export class DiegeticHUD {
       this.elPathogenVig.style.opacity = '0';
     }
 
-    // Danger proximity vignette & alert meter
     const a = Math.max(0, Math.min(1, alertLevel));
     this.elAlertFill.style.width = `${Math.round(a * 100)}%`;
     this.elDangerVig.style.opacity = (Math.pow(a, 1.5) * 0.92).toFixed(2);
 
-    // Slow-motion vignette
     this.elSlowMoVig.style.opacity = inSlowMo ? '0.88' : '0';
 
     if (fps !== undefined) {
