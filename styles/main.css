@@ -396,6 +396,40 @@ html, body {
   background: rgba(226, 162, 79, 0.22);
 }
 
+#btn-return-house {
+  cursor: pointer;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, rgba(38, 178, 112, 0.9), rgba(24, 128, 86, 0.92));
+  color: #f3fff8;
+  border: 1px solid rgba(110, 255, 185, 0.65);
+  box-shadow: 0 0 18px rgba(72, 245, 155, 0.45);
+  animation: pulseReturn 1.8s infinite ease-in-out;
+}
+
+#btn-return-house:hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+@keyframes pulseReturn {
+  0%, 100% { box-shadow: 0 0 12px rgba(72, 245, 155, 0.35); }
+  50% { box-shadow: 0 0 24px rgba(72, 245, 155, 0.78); }
+}
+
+#impact-flash {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle, rgba(255, 225, 210, 0.85), rgba(180, 18, 28, 0.75));
+  pointer-events: none;
+  z-index: 34;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
 /* Organic Reticle */
 #reticle {
   position: fixed;
