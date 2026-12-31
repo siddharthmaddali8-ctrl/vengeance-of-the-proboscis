@@ -148,4 +148,105 @@ export class AudioEngine {
       osc.stop(now + idx * 0.08 + 1.2);
     });
   }
+
+  /**
+   * Heartbreaking cinematic elegy played during the Act III Ultimate Sacrifice:
+   * - Brief ear-ringing post-impact tinnitus
+   * - Slow, fading muffled heartbeat
+   * - Mournful D-minor string pad progression (Dm9 -> BbMaj7 -> Gm7 -> D2 drone)
+   * - Lonely weeping solo piano/bell melody notes
+   */
+  playTragicElegy() {
+    if (!this.initialized || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    // 1. Soft cinematic ear-ringing after the fatal swat
+    const ring = this.ctx.createOscillator();
+    const ringGain = this.ctx.createGain();
+    ring.type = 'sine';
+    ring.frequency.setValueAtTime(2480, now);
+    ringGain.gain.setValueAtTime(0.055, now);
+    ringGain.gain.exponentialRampToValueAtTime(0.0008, now + 3.4);
+    ring.connect(ringGain);
+    ringGain.connect(this.ctx.destination);
+    ring.start(now);
+    ring.stop(now + 3.5);
+
+    // 2. Mournful low-pass filtered D-minor string chords
+    const padFilter = this.ctx.createBiquadFilter();
+    padFilter.type = 'lowpass';
+    padFilter.frequency.setValueAtTime(680, now);
+    padFilter.frequency.linearRampToValueAtTime(340, now + 10.5);
+    padFilter.connect(this.ctx.destination);
+
+    const chords = [
+      { t: 0.4, dur: 3.4, notes: [73.42, 146.83, 174.61, 220.0, 329.63] },  // Dm9
+      { t: 3.5, dur: 3.4, notes: [58.27, 116.54, 174.61, 220.0, 293.66] },  // BbMaj7
+      { t: 6.6, dur: 4.2, notes: [49.00, 98.00, 146.83, 174.61, 233.08] }   // Gm7 -> fading into silence
+    ];
+
+    for (const ch of chords) {
+      for (const freq of ch.notes) {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + ch.t);
+        osc.detune.setValueAtTime((Math.random() - 0.5) * 12, now + ch.t);
+        g.gain.setValueAtTime(0.0001, now + ch.t);
+        g.gain.linearRampToValueAtTime(0.022, now + ch.t + 1.1);
+        g.gain.exponentialRampToValueAtTime(0.0005, now + ch.t + ch.dur);
+        osc.connect(g);
+        g.connect(padFilter);
+        osc.start(now + ch.t);
+        osc.stop(now + ch.t + ch.dur + 0.15);
+      }
+    }
+
+    // 3. Lonely weeping solo piano/bell melody (D natural minor)
+    const melody = [
+      { t: 1.0, f: 440.0, d: 2.2 },  // A4
+      { t: 2.4, f: 349.23, d: 2.0 }, // F4
+      { t: 3.7, f: 329.63, d: 2.1 }, // E4
+      { t: 5.0, f: 293.66, d: 2.6 }, // D4
+      { t: 6.8, f: 261.63, d: 2.0 }, // C4
+      { t: 8.1, f: 293.66, d: 3.4 }  // D4 (final lingering note)
+    ];
+
+    for (const note of melody) {
+      const osc = this.ctx.createOscillator();
+      const harm = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      harm.type = 'triangle';
+      osc.frequency.setValueAtTime(note.f, now + note.t);
+      harm.frequency.setValueAtTime(note.f * 2.0, now + note.t);
+
+      g.gain.setValueAtTime(0.0001, now + note.t);
+      g.gain.linearRampToValueAtTime(0.068, now + note.t + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0006, now + note.t + note.d);
+
+      osc.connect(g);
+      harm.connect(g);
+      g.connect(this.ctx.destination);
+      osc.start(now + note.t);
+      harm.start(now + note.t);
+      osc.stop(now + note.t + note.d + 0.1);
+      harm.stop(now + note.t + note.d + 0.1);
+    }
+
+    // 4. Two final fading heartbeats
+    [0.5, 1.9].forEach((offset, idx) => {
+      const hb = this.ctx.createOscillator();
+      const hg = this.ctx.createGain();
+      hb.type = 'sine';
+      hb.frequency.setValueAtTime(58, now + offset);
+      hb.frequency.exponentialRampToValueAtTime(28, now + offset + 0.25);
+      hg.gain.setValueAtTime(idx === 0 ? 0.18 : 0.09, now + offset);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.3);
+      hb.connect(hg);
+      hg.connect(this.ctx.destination);
+      hb.start(now + offset);
+      hb.stop(now + offset + 0.32);
+    });
+  }
 }
