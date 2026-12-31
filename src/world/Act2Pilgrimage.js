@@ -110,10 +110,7 @@ export class Act2Pilgrimage {
       ws.ring = ring;
       ws.rune = rune;
 
-      const glow = new THREE.PointLight(0x48f59b, 2.2, 8.5, 1.8);
-      glow.position.copy(rune.position);
-
-      this.group.add(stele, rune, ring, glow);
+      this.group.add(stele, rune, ring);
     }
 
     // Scattered mossy garden rocks & glowing bioluminescent mushrooms near the shrine
@@ -202,29 +199,123 @@ export class Act2Pilgrimage {
       shrineGroup.add(shaft);
     }
 
-    // Elder Vexis — The Mosquito Shaman
+    // Elder Vexis — Giant Ancient Mosquito Shaman (unmistakable mosquito anatomy!)
     this.shamanGroup = new THREE.Group();
-    this.shamanGroup.position.set(0, 2.1, 0);
+    this.shamanGroup.position.set(0, 2.35, 0);
 
-    const shamanBodyMat = pbr.createChitinMaterial(0x1b332a);
-    const shamanCloak = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.65, 12), shamanBodyMat);
-    shamanCloak.position.y = -0.35;
-    const shamanHead = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 14), shamanBodyMat);
-    shamanHead.position.y = 0.65;
+    const shamanChitin = pbr.createChitinMaterial(0x1b2b22);
+    const shamanBandMat = new THREE.MeshStandardMaterial({
+      color: 0x35e898,
+      emissive: new THREE.Color(0x28d684),
+      emissiveIntensity: 1.4,
+      roughness: 0.3
+    });
+    const shamanWingMat = pbr.createWingMaterial();
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xd8d0be, roughness: 0.72 });
 
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x64ffb2 });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), glowMat);
-    eyeL.position.set(-0.12, 0.7, 0.22);
+    // Hunched Mosquito Thorax
+    const thorax = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 14), shamanChitin);
+    thorax.scale.set(0.85, 0.95, 1.38);
+    thorax.position.set(0, 0.12, 0.05);
+    this.shamanGroup.add(thorax);
+
+    // Shamanic Bone Crown / Ritual Antler Crest on Thorax
+    for (const side of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.55, 7), boneMat);
+      horn.position.set(side * 0.22, 0.56, 0.05);
+      horn.rotation.z = -side * 0.42;
+      horn.rotation.x = -0.22;
+      this.shamanGroup.add(horn);
+    }
+
+    // Curved 6-Segment Mosquito Abdomen with glowing ritual bands
+    for (let s = 0; s < 6; s++) {
+      const r = 0.31 * (1 - s * 0.11);
+      const seg = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), s % 2 === 0 ? shamanChitin : shamanBandMat);
+      seg.scale.set(0.78, 0.78, 1.25);
+      seg.position.set(0, 0.02 - s * 0.14 - s * s * 0.018, -0.52 - s * 0.28);
+      this.shamanGroup.add(seg);
+    }
+
+    // Mosquito Head + Oversized Glowing Emerald Compound Eyes + Feathered Antennae
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 16, 14), shamanChitin);
+    head.position.set(0, 0.22, 0.72);
+    this.shamanGroup.add(head);
+
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: 0x6dffb3 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.145, 14, 12), eyeGlowMat);
+    eyeL.scale.set(0.85, 1.1, 1.05);
+    eyeL.position.set(-0.17, 0.28, 0.86);
     const eyeR = eyeL.clone();
-    eyeR.position.x = 0.12;
+    eyeR.position.x = 0.17;
+    this.shamanGroup.add(eyeL, eyeR);
 
-    this.pathogenOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 2), glowMat);
-    this.pathogenOrb.position.set(0, 0.25, 0.85);
+    for (const side of [-1, 1]) {
+      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.024, 0.78, 6), shamanChitin);
+      ant.position.set(side * 0.24, 0.56, 1.02);
+      ant.rotation.x = 0.65;
+      ant.rotation.z = -side * 0.45;
+      this.shamanGroup.add(ant);
+    }
 
-    const shamanLight = new THREE.PointLight(0x48f59b, 6.5, 22, 1.5);
-    shamanLight.position.set(0, 0.6, 0.85);
+    // Ornate Emerald-Glowing Ceremonial Proboscis (Long Needle Stinger)
+    const probGeo = new THREE.CylinderGeometry(0.016, 0.055, 1.45, 10);
+    probGeo.rotateX(Math.PI / 2);
+    const proboscis = new THREE.Mesh(probGeo, shamanBandMat);
+    proboscis.position.set(0, -0.02, 1.48);
+    proboscis.rotation.x = 0.28;
+    this.shamanGroup.add(proboscis);
 
-    this.shamanGroup.add(shamanCloak, shamanHead, eyeL, eyeR, this.pathogenOrb, shamanLight);
+    // 4 Translucent Veined Mosquito Wings (Left & Right Pivots for Animated Flapping)
+    const wingGeo = new THREE.PlaneGeometry(2.1, 0.72);
+    wingGeo.translate(1.05, 0, 0);
+    this.shamanWingL = new THREE.Group();
+    this.shamanWingL.position.set(-0.24, 0.42, 0.05);
+    const wL1 = new THREE.Mesh(wingGeo, shamanWingMat);
+    wL1.rotation.x = -Math.PI / 2;
+    wL1.scale.x = -1;
+    const wL2 = wL1.clone();
+    wL2.scale.set(-0.78, 0.78, 0.78);
+    wL2.position.z = -0.32;
+    this.shamanWingL.add(wL1, wL2);
+
+    this.shamanWingR = new THREE.Group();
+    this.shamanWingR.position.set(0.24, 0.42, 0.05);
+    const wR1 = new THREE.Mesh(wingGeo, shamanWingMat);
+    wR1.rotation.x = -Math.PI / 2;
+    const wR2 = wR1.clone();
+    wR2.scale.set(0.78, 0.78, 0.78);
+    wR2.position.z = -0.32;
+    this.shamanWingR.add(wR1, wR2);
+    this.shamanGroup.add(this.shamanWingL, this.shamanWingR);
+
+    // 6 Long Spindly Jointed Mosquito Legs (Femur + Tibia)
+    for (const side of [-1, 1]) {
+      for (let l = 0; l < 3; l++) {
+        const legGroup = new THREE.Group();
+        legGroup.position.set(side * 0.26, -0.14, 0.34 - l * 0.34);
+
+        const femur = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.018, 0.92, 6), shamanChitin);
+        femur.position.set(side * 0.36, -0.22, 0);
+        femur.rotation.z = side * 0.95;
+
+        const tibia = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.01, 1.25, 6), shamanChitin);
+        tibia.position.set(side * 0.72, -0.92, -l * 0.12);
+        tibia.rotation.z = -side * 0.18;
+
+        legGroup.add(femur, tibia);
+        this.shamanGroup.add(legGroup);
+      }
+    }
+
+    // Hovering Ancient Pathogen Orb held beneath his forelegs
+    this.pathogenOrb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.30, 2), eyeGlowMat);
+    this.pathogenOrb.position.set(0, -0.68, 1.15);
+
+    const shamanLight = new THREE.PointLight(0x48f59b, 6.8, 24, 1.5);
+    shamanLight.position.set(0, 0.4, 1.2);
+
+    this.shamanGroup.add(this.pathogenOrb, shamanLight);
     shrineGroup.add(this.shamanGroup);
 
     this.group.add(shrineGroup);
@@ -257,7 +348,12 @@ export class Act2Pilgrimage {
 
   update(dt, elapsed) {
     if (this.shamanGroup) {
-      this.shamanGroup.position.y = 2.1 + Math.sin(elapsed * 2.0) * 0.22;
+      this.shamanGroup.position.y = 2.35 + Math.sin(elapsed * 2.1) * 0.22;
+      if (this.shamanWingL && this.shamanWingR) {
+        const flap = Math.sin(elapsed * 18.0) * 0.42;
+        this.shamanWingL.rotation.z = -flap;
+        this.shamanWingR.rotation.z = flap;
+      }
       this.pathogenOrb.rotation.y += dt * 1.4;
       this.pathogenOrb.rotation.x += dt * 0.8;
     }
