@@ -32,11 +32,11 @@
       </div>
       <div class="controls-hint">
         <span><b>W A S D</b> Fly</span>
-        <span><b>Mouse</b> Look</span>
-        <span><b>Space / C</b> Ascend / Descend</span>
+        <span><b>Mouse / Q E</b> Turn &amp; Look</span>
+        <span><b>Space / C</b> Up / Down</span>
         <span><b>Shift</b> Wing Dash</span>
-        <span><b>F</b> Scout / Land / Inject</span>
-        <span><b>G</b> Graphics Panel</span>
+        <span><b>F</b> Scan / Lore / Inject</span>
+        <span><b>G</b> 11 Modules</span>
       </div>
     </div>
   </div>
@@ -52,7 +52,19 @@
       <span id="act-label">ACT I</span>
       <span class="sep">·</span>
       <span id="act-title">THE SCOUTING PHASE</span>
+      <span class="sep">·</span>
+      <span id="lore-counter">0 / 10 LORE</span>
     </div>
+
+    <!-- Diegetic Lore Codex Toast (Left side) -->
+    <div id="lore-toast">
+      <div id="lore-tag">MEMORY</div>
+      <div id="lore-title">Title</div>
+      <div id="lore-body">Lore text...</div>
+    </div>
+
+    <!-- Mission Checklist (Left-top below banner) -->
+    <div id="mission-checklist"></div>
 
     <!-- Top-right minimal settings trigger + perf pill -->
     <div id="hud-top-right">
