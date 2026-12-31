@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RenderPipeline } from './rendering/RenderPipeline.js';
 import { AudioEngine } from './core/AudioEngine.js';
+import { LoreSystem } from './core/LoreSystem.js';
 import { MosquitoModel } from './entities/MosquitoModel.js';
 import { MosquitoController } from './physics/MosquitoController.js';
 import { HumanThreat } from './entities/HumanThreat.js';
@@ -17,9 +18,10 @@ class VengeanceGame {
     this.pipeline = new RenderPipeline(this.canvas);
     this.audio = new AudioEngine();
     this.hud = new DiegeticHUD();
+    this.lore = new LoreSystem();
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0x1b1e28, 0.014);
+    this.scene.fog = new THREE.FogExp2(0x3a3430, 0.0055);
 
     this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.04, 240);
 
@@ -61,6 +63,8 @@ class VengeanceGame {
     this.elapsed = 0;
     this.fpsSmooth = 60;
     this.hazardHintTimer = 0;
+    this.wristScanProgress = 0;
+    this.neckScanProgress = 0;
 
     // UI overlays & Graphics Panel
     this.graphicsPanel = new GraphicsPanel(this.pipeline, (actNum) => this.loadAct(actNum));
@@ -78,6 +82,7 @@ class VengeanceGame {
       titleOverlay.classList.remove('visible');
       this.hasStarted = true;
       this.controller.enabled = true;
+      this.lore.unlock('prologue');
       if (this.canvas.requestPointerLock) {
         try {
           Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
@@ -89,8 +94,10 @@ class VengeanceGame {
       epilogueOverlay.classList.remove('visible');
       this.epilogueShown = false;
       this.hasPathogen = false;
+      this.lore.reset();
       this.mosquitoModel.setPathogenCoated(false);
       this.loadAct(1);
+      this.lore.unlock('prologue');
       this.controller.enabled = true;
     });
 
@@ -121,45 +128,57 @@ class VengeanceGame {
       this.act2Pilgrimage.group.visible = false;
       this.act3Finale.active = false;
       this.act1House.setClimaxLighting(false);
-      this.act1House.weakSpotScouted = false;
+      this.act1House.lyraVisited = false;
+      this.act1House.journalRead = false;
+      this.act1House.wristScouted = false;
+      this.act1House.neckScouted = false;
+      this.wristScanProgress = 0;
+      this.neckScanProgress = 0;
+
       this.human.torso.rotation.x = 0;
-      this.human.group.position.set(1.8, 0, -2.0);
+      this.human.group.position.set(1.8, 0, -1.6);
       this.human.alertLevel = 0;
       this.human.swatState = 'idle';
+      this.human.setWeakSpotColors({ wristDone: false, neckDone: false });
 
-      this.scene.fog = new THREE.FogExp2(0x1f1c22, 0.011);
+      // Light, clear indoor warm fog so the house and human are vividly visible
+      this.scene.fog = new THREE.FogExp2(0x3f3730, 0.005);
       this.pipeline.modules.volumetricClouds.setMood(0.0);
 
+      // Spawn facing Arthur Vance directly across the sunlit room
       this.controller.reset(
-        new THREE.Vector3(-4.2, 2.35, 4.6),
-        -0.42,
+        new THREE.Vector3(-2.6, 2.35, 3.8),
+        -0.55,
         -0.06,
-        new THREE.Box3(new THREE.Vector3(-8.1, 0.25, -8.25), new THREE.Vector3(8.1, 5.4, 8.1))
+        new THREE.Box3(new THREE.Vector3(-8.1, 0.25, -8.25), new THREE.Vector3(8.1, 5.4, 8.1)),
+        null
       );
 
       this.hud.setAct(1, 'THE SCOUTING PHASE');
       this.hud.setNarrative(
-        'She was only feeding. Study his habits, mark his exposed neck, then slip out the open window.',
-        'SCOUT EXPOSED NECK WEAK SPOT — OR ESCAPE THROUGH OPEN WINDOW'
+        'Visit where Lyra fell, study Arthur Vance’s weak spots without getting swatted, then escape.',
+        'COMPLETE SCOUTING INTEL TO UNLOCK THE OPEN WINDOW'
       );
     } else if (actNum === 2) {
       this.houseGroup.visible = false;
       this.act2Pilgrimage.group.visible = true;
       this.act3Finale.active = false;
-      this.scene.fog = new THREE.FogExp2(0x121822, 0.016);
-      this.pipeline.modules.volumetricClouds.setMood(0.82);
+      this.scene.fog = new THREE.FogExp2(0x141b26, 0.011);
+      this.pipeline.modules.volumetricClouds.setMood(0.75);
 
+      const terrain = this.pipeline.modules.ridgedTerrain;
       this.controller.reset(
         new THREE.Vector3(0, 3.2, 24),
         0,
         -0.12,
-        new THREE.Box3(new THREE.Vector3(-46, 0.15, -46), new THREE.Vector3(46, 22, 30))
+        new THREE.Box3(new THREE.Vector3(-46, 0.15, -46), new THREE.Vector3(46, 22, 30)),
+        (x, z) => terrain.sampleHeight(x, z) * terrain.scale
       );
 
       this.hud.setAct(2, 'THE PILGRIMAGE');
       this.hud.setNarrative(
-        'Follow the flooded drainage channel across the overgrown yard to the Ancient Mosquito Shrine.',
-        'REACH THE MOSQUITO SHAMAN AT THE SHRINE TO COAT YOUR PROBOSCIS'
+        'Follow the glowing Ancient Waystones down the flooded trench to Elder Vexis at the Shrine.',
+        'DISCOVER WAYSTONES & RECEIVE THE ANCIENT BLIGHT'
       );
     } else if (actNum === 3) {
       this.houseGroup.visible = true;
@@ -173,21 +192,23 @@ class VengeanceGame {
       this.human.group.position.set(0.6, 0, -1.6);
       this.human.alertLevel = 0.25;
       this.human.swatState = 'idle';
+      this.human.setWeakSpotColors({ wristDone: true, neckDone: false });
 
-      this.scene.fog = new THREE.FogExp2(0x1b1216, 0.015);
+      this.scene.fog = new THREE.FogExp2(0x2c1b1e, 0.008);
       this.pipeline.modules.volumetricClouds.setMood(0.95);
 
       this.controller.reset(
-        new THREE.Vector3(0, 3.1, -7.2),
+        new THREE.Vector3(0, 3.1, -6.8),
         Math.PI,
-        -0.12,
-        new THREE.Box3(new THREE.Vector3(-8.1, 0.25, -8.1), new THREE.Vector3(8.1, 5.4, 8.1))
+        -0.10,
+        new THREE.Box3(new THREE.Vector3(-8.1, 0.25, -8.1), new THREE.Vector3(8.1, 5.4, 8.1)),
+        null
       );
 
       this.hud.setAct(3, 'THE CLIMAX');
       this.hud.setNarrative(
-        'Your stinger burns with the ancient blight. Approach his neck for the final slow-motion strike.',
-        'CLOSE IN ON HIS EXPOSED NECK & HOLD [F] TO INJECT THE PATHOGEN'
+        'Your proboscis burns with Elder Vexis’s blight. Close in on Arthur’s neck for the final strike.',
+        'ENTER SLOW-MOTION NEAR HIS NECK & HOLD [F] TO INJECT'
       );
     }
 
@@ -199,24 +220,79 @@ class VengeanceGame {
   _updateAct1(dt, elapsed) {
     this.act1House.update(dt, elapsed);
 
+    const p = this.controller.position;
     const neckPos = this.human.getNeckWorldPosition();
-    const distNeck = this.controller.position.distanceTo(neckPos);
-    const distWindow = this.controller.position.distanceTo(this.act1House.openWindowPos);
+    const wristPos = this.human.getWristWorldPosition();
 
-    if (!this.act1House.weakSpotScouted && distNeck < 3.4) {
-      this.hud.setInteractPrompt('PRESS [F] — MEMORIZE EXPOSED NECK WEAK SPOT');
-      if (this.controller.keys.has('KeyF')) {
-        this.act1House.weakSpotScouted = true;
+    const distLyra = p.distanceTo(this.act1House.lyraMemorialPos);
+    const distJournal = p.distanceTo(this.act1House.journalPos);
+    const distWrist = p.distanceTo(wristPos);
+    const distNeck = p.distanceTo(neckPos);
+    const distWindow = p.distanceTo(this.act1House.openWindowPos);
+
+    const holdingF = this.controller.keys.has('KeyF');
+    const intelComplete = this.act1House.wristScouted && this.act1House.neckScouted;
+
+    this.hud.setChecklist([
+      { label: 'Visit Lyra’s Memorial on kitchen counter [F]', done: this.act1House.lyraVisited },
+      { label: 'Read Arthur’s Insomnia Note on table [F]', done: this.act1House.journalRead },
+      { label: 'Scout Arthur’s Exposed Wrist (hold [F])', done: this.act1House.wristScouted },
+      { label: 'Scout Arthur’s Exposed Neck (hold [F])', done: this.act1House.neckScouted },
+      { label: 'Escape through Open Window into Act II', done: false }
+    ]);
+
+    if (!this.act1House.lyraVisited && distLyra < 2.2) {
+      this.hud.setInteractPrompt('PRESS [F] — REMEMBER LYRA (COUNTERTOP MEMORIAL)');
+      if (holdingF) {
+        this.act1House.lyraVisited = true;
         this.audio.playPathogenChime();
-        this.hud.setNarrative(
-          'Weak spot memorized. Now fly out through the open window into the twilight.',
-          'ESCAPE THROUGH THE OPEN WINDOW (BACK WALL)'
-        );
+        this.lore.unlock('lyraMemorial');
       }
-    } else if (distWindow < 2.2) {
-      this.hud.setInteractPrompt('PRESS [F] — ESCAPE TO ACT II (THE PILGRIMAGE)');
-      if (this.controller.keys.has('KeyF')) {
-        this.loadAct(2);
+    } else if (!this.act1House.journalRead && distJournal < 2.2) {
+      this.hud.setInteractPrompt('PRESS [F] — INSPECT ARTHUR VANCE’S JOURNAL');
+      if (holdingF) {
+        this.act1House.journalRead = true;
+        this.audio.playPathogenChime();
+        this.lore.unlock('arthurJournal');
+      }
+    } else if (!this.act1House.wristScouted && distWrist < 2.8) {
+      if (holdingF) {
+        this.wristScanProgress = Math.min(1, this.wristScanProgress + dt * 0.55);
+        this.hud.setInteractPrompt(`SCOUTING EXPOSED WRIST — ${Math.round(this.wristScanProgress * 100)}%`);
+        if (this.wristScanProgress >= 1) {
+          this.act1House.wristScouted = true;
+          this.human.setWeakSpotColors({ wristDone: true, neckDone: this.act1House.neckScouted });
+          this.audio.playPathogenChime();
+          this.lore.unlock('wristScouted');
+        }
+      } else {
+        this.hud.setInteractPrompt('HOLD [F] — SCOUT EXPOSED WRIST WEAK SPOT');
+      }
+    } else if (!this.act1House.neckScouted && distNeck < 3.0) {
+      if (holdingF) {
+        this.neckScanProgress = Math.min(1, this.neckScanProgress + dt * 0.5);
+        this.hud.setInteractPrompt(`SCOUTING EXPOSED NECK — ${Math.round(this.neckScanProgress * 100)}%`);
+        if (this.neckScanProgress >= 1) {
+          this.act1House.neckScouted = true;
+          this.human.setWeakSpotColors({ wristDone: this.act1House.wristScouted, neckDone: true });
+          this.audio.playPathogenChime();
+          this.lore.unlock('neckScouted');
+          if (this.act1House.wristScouted) {
+            this.hud.setNarrative(
+              'Both weak spots mapped. Now slip out through the open window to seek the Ancient Shrine.',
+              'ESCAPE THROUGH THE OPEN WINDOW (BACK WALL)'
+            );
+          }
+        }
+      } else {
+        this.hud.setInteractPrompt('HOLD [F] — SCOUT EXPOSED NECK WEAK SPOT');
+      }
+    } else if (distWindow < 2.4) {
+      if (intelComplete) {
+        this.hud.setInteractPrompt('PRESS [F] — ESCAPE INTO ACT II (THE PILGRIMAGE)');
+        if (holdingF) this.loadAct(2);
+      } else {
+        this.hud.setInteractPrompt('SCOUT BOTH WRIST & NECK WEAK SPOTS BEFORE ESCAPING');
       }
     } else if (this.hazardHintTimer <= 0) {
       this.hud.setInteractPrompt('');
@@ -226,24 +302,49 @@ class VengeanceGame {
   _updateAct2(dt, elapsed) {
     this.act2Pilgrimage.update(dt, elapsed);
 
-    const distShaman = this.controller.position.distanceTo(this.act2Pilgrimage.shamanPos);
-    const distReturn = this.controller.position.distanceTo(this.act2Pilgrimage.returnPortalPos);
+    const p = this.controller.position;
+    const holdingF = this.controller.keys.has('KeyF');
 
-    if (!this.hasPathogen && distShaman < 4.5) {
-      this.hud.setInteractPrompt('PRESS [F] — RECEIVE THE ANCIENT PATHOGEN');
-      if (this.controller.keys.has('KeyF')) {
+    let wsCount = 0;
+    let nearWaystone = null;
+    for (const ws of this.act2Pilgrimage.waystones) {
+      if (ws.discovered) wsCount++;
+      else if (p.distanceTo(ws.pos) < 3.8) nearWaystone = ws;
+    }
+
+    this.hud.setChecklist([
+      { label: `Read Ancient Waystones along the trench (${wsCount}/3)`, done: wsCount === 3 },
+      { label: 'Receive the Ancient Blight from Elder Vexis [F]', done: this.hasPathogen },
+      { label: 'Fly back to Arthur’s lit window to infiltrate [F]', done: false }
+    ]);
+
+    const distShaman = p.distanceTo(this.act2Pilgrimage.shamanPos);
+    const distReturn = p.distanceTo(this.act2Pilgrimage.returnPortalPos);
+
+    if (nearWaystone) {
+      this.hud.setInteractPrompt('PRESS [F] — COMMUNE WITH ANCIENT WAYSTONE');
+      if (holdingF) {
+        nearWaystone.discovered = true;
+        this.controller.stamina = 1.0;
+        this.audio.playPathogenChime();
+        this.lore.unlock(nearWaystone.id);
+      }
+    } else if (!this.hasPathogen && distShaman < 5.0) {
+      this.hud.setInteractPrompt('PRESS [F] — RECEIVE THE ANCIENT BLIGHT FROM ELDER VEXIS');
+      if (holdingF) {
         this.hasPathogen = true;
         this.mosquitoModel.setPathogenCoated(true);
         this.audio.playPathogenChime();
-        this.pipeline.modules.particleSimulation.emitSwatBurst(this.act2Pilgrimage.shamanPos, 55);
+        this.lore.unlock('shamanRitual');
+        this.pipeline.modules.particleSimulation.emitSwatBurst(this.act2Pilgrimage.shamanPos, 65);
         this.hud.setNarrative(
-          'The Shaman coats your proboscis in glowing ancient blight. Return to the house—or press [F] again to infiltrate.',
-          'FLY BACK TO THE LIT HOUSE WINDOW TO BEGIN ACT III'
+          'Your proboscis glows with lethal emerald blight. Fly back across the yard to Arthur’s lit window.',
+          'RETURN TO THE LIT SUBURBAN HOUSE WINDOW FOR ACT III'
         );
       }
-    } else if (this.hasPathogen && (distReturn < 4.5 || (distShaman < 4.5 && this.controller.keys.has('KeyF')))) {
+    } else if (this.hasPathogen && distReturn < 5.2) {
       this.hud.setInteractPrompt('PRESS [F] — INFILTRATE HOUSE (ACT III CLIMAX)');
-      if (this.controller.keys.has('KeyF')) {
+      if (holdingF) {
         this.loadAct(3);
       }
     } else {
@@ -264,7 +365,6 @@ class VengeanceGame {
     let timeScale = 1.0;
     let climaxBoost = 0.0;
 
-    // Act-specific gameplay & narrative orchestration
     if (this.currentAct === 1) {
       this._updateAct1(rawDt, this.elapsed);
     } else if (this.currentAct === 2) {
@@ -277,6 +377,7 @@ class VengeanceGame {
         particles: this.pipeline.modules.particleSimulation,
         audio: this.audio,
         hud: this.hud,
+        lore: this.lore,
         onEpilogue: () => {
           if (!this.epilogueShown) {
             this.epilogueShown = true;
@@ -289,7 +390,6 @@ class VengeanceGame {
       climaxBoost = res.climaxBoost;
     }
 
-    // Update indoor entities (Human IK + Ceiling Fan/Traps) during Acts I & III
     if (this.currentAct === 1 || this.currentAct === 3) {
       this.hazards.update(rawDt, this.elapsed, {
         controller: this.controller,
@@ -303,7 +403,7 @@ class VengeanceGame {
       this.human.update(rawDt, this.elapsed, {
         playerPos: this.controller.position,
         timeScale,
-        aggression: this.currentAct === 3 ? 1.35 : 0.95,
+        aggression: this.currentAct === 3 ? 1.3 : 0.9,
         onSwatHit: (handPos) => {
           if (this.currentAct === 3 && this.act3Finale.finaleTriggered) return;
           this.audio.playSwatImpact();
@@ -316,10 +416,8 @@ class VengeanceGame {
       });
     }
 
-    // Update playable mosquito flight physics
     this.controller.update(rawDt, this.elapsed, timeScale);
 
-    // Update all 11 rendering modules
     const alertLevel = this.currentAct === 2 ? 0 : this.human.alertLevel;
     this.pipeline.update(rawDt * timeScale, this.elapsed, {
       playerPosition: this.controller.position,
@@ -330,7 +428,6 @@ class VengeanceGame {
       dangerPulse: alertLevel
     });
 
-    // Update procedural audio engine
     this.audio.update(rawDt, {
       speed: this.controller.velocity.length(),
       isDashing: this.controller.isDashing,
@@ -340,10 +437,8 @@ class VengeanceGame {
       alertLevel
     });
 
-    // Render scene + post-processing
     this.pipeline.render(this.scene, this.camera);
 
-    // Update diegetic HUD & debug panel stats
     this.hud.update({
       stamina: this.controller.stamina,
       alertLevel,
