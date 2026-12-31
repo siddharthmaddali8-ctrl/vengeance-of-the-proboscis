@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 /**
  * Act III – The Climax (Tragic Finale)
- * Manages the high-stakes infiltration, proximity slow-motion sequence,
- * pathogen injection on the human's exposed neck, and the emotional tragic finale
- * where the human swats you at the moment the injection completes as the camera pulls back.
+ * High-stakes stealth infiltration, proximity slow-motion sequence,
+ * multi-beat pathogen injection (Arthur notices at 50% and raises his palm in slow-mo),
+ * and the emotional tragic finale where both meet their end as the camera pulls back.
  */
 export class Act3Finale {
   constructor() {
@@ -12,6 +12,7 @@ export class Act3Finale {
     this.inSlowMo = false;
     this.isInjecting = false;
     this.injectionProgress = 0; // 0..1
+    this.halfwayTriggered = false;
     this.finaleTriggered = false;
     this.finaleElapsed = 0;
     this.camStartPos = new THREE.Vector3();
@@ -23,6 +24,7 @@ export class Act3Finale {
     this.inSlowMo = false;
     this.isInjecting = false;
     this.injectionProgress = 0;
+    this.halfwayTriggered = false;
     this.finaleTriggered = false;
     this.finaleElapsed = 0;
   }
@@ -34,58 +36,70 @@ export class Act3Finale {
     particles,
     audio,
     hud,
+    lore,
     onEpilogue
   }) {
     if (!this.active) return { timeScale: 1.0, climaxBoost: 0.0 };
 
-    // Emotional tragic pullback sequence after the final swat
     if (this.finaleTriggered) {
       this.finaleElapsed += dt;
       controller.cinematicOverride = true;
 
-      // Pull camera back slowly with mournful elevation
-      const t = Math.min(1, this.finaleElapsed / 4.2);
+      const t = Math.min(1, this.finaleElapsed / 4.6);
       const ease = 1 - Math.pow(1 - t, 3);
-      const pullbackPos = this.camStartPos.clone().add(new THREE.Vector3(2.4 * ease, 1.4 * ease, 4.2 * ease));
+      const pullbackPos = this.camStartPos.clone().add(new THREE.Vector3(2.4 * ease, 1.5 * ease, 4.4 * ease));
       camera.position.lerp(pullbackPos, Math.min(1, dt * 2.5));
       camera.lookAt(this.camLookTarget);
 
-      // Human slowly collapses / slumps as the ancient pathogen takes hold
-      human.torso.rotation.x = THREE.MathUtils.lerp(human.torso.rotation.x, 0.72, Math.min(1, dt * 0.9));
-      human.group.position.y = THREE.MathUtils.lerp(human.group.position.y, -0.55, Math.min(1, dt * 0.7));
+      human.torso.rotation.x = THREE.MathUtils.lerp(human.torso.rotation.x, 0.72, Math.min(1, dt * 0.85));
+      human.group.position.y = THREE.MathUtils.lerp(human.group.position.y, -0.55, Math.min(1, dt * 0.65));
 
-      if (this.finaleElapsed > 3.6 && onEpilogue) {
+      if (this.finaleElapsed > 4.0 && onEpilogue) {
         onEpilogue();
       }
-      return { timeScale: 0.18, climaxBoost: 1.0 };
+      return { timeScale: 0.16, climaxBoost: 1.0 };
     }
 
     const neckPos = human.getNeckWorldPosition();
     const dist = controller.position.distanceTo(neckPos);
 
-    // Enter tense slow-motion when closing in on the exposed neck
-    this.inSlowMo = dist < 2.2 || this.isInjecting;
+    this.inSlowMo = dist < 2.35 || this.isInjecting;
     const timeScale = this.inSlowMo ? 0.24 : 1.0;
     const climaxBoost = this.inSlowMo ? (0.45 + this.injectionProgress * 0.55) : 0.15;
 
-    const holdingInteract = controller.keys.has('KeyF') || controller.isDragging;
+    hud.setChecklist([
+      { label: 'Approach Arthur’s exposed neck', done: this.inSlowMo || this.injectionProgress > 0 },
+      { label: 'Hold [F] to inject the Ancient Blight (50% — Point of No Return)', done: this.halfwayTriggered },
+      { label: 'Hold steady as his palm rises — complete 100% injection', done: this.finaleTriggered }
+    ]);
 
-    if (dist < 1.15 && holdingInteract) {
-      // Latch onto the human's exposed neck and inject the ancient pathogen
+    const holdingInteract = controller.keys.has('KeyF');
+
+    if (dist < 1.35 && holdingInteract) {
       this.isInjecting = true;
       controller.isLanded = true;
       const latchPos = neckPos.clone().add(new THREE.Vector3(0, 0.04, 0.22));
       controller.position.lerp(latchPos, Math.min(1, dt * 10));
 
-      this.injectionProgress = Math.min(1, this.injectionProgress + dt * 0.34);
-      if (Math.random() < 0.25) {
+      // Deliberate ~5.2s tense injection so the climax has real weight
+      this.injectionProgress = Math.min(1, this.injectionProgress + dt * 0.19);
+      if (Math.random() < 0.28) {
         particles.emitBloodDroplets(neckPos, 3);
       }
 
-      hud.setInteractPrompt(`INJECTING ANCIENT PATHOGEN — ${Math.round(this.injectionProgress * 100)}%`);
+      if (!this.halfwayTriggered && this.injectionProgress >= 0.5) {
+        this.halfwayTriggered = true;
+        human.raiseClimaxHand(controller.position);
+        if (lore) lore.unlock('climaxHalfway');
+        hud.setNarrative(
+          'He feels the burning sting and whips his hand up in slow motion — DO NOT LET GO!',
+          'FINISH THE INJECTION BEFORE THE PALM LANDS'
+        );
+      }
+
+      hud.setInteractPrompt(`INJECTING ANCIENT BLIGHT — ${Math.round(this.injectionProgress * 100)}%`);
 
       if (this.injectionProgress >= 1.0) {
-        // Trigger the tragic climax: the human spots you and swats as injection finishes!
         this.finaleTriggered = true;
         this.finaleElapsed = 0;
         controller.isAlive = false;
@@ -93,11 +107,11 @@ export class Act3Finale {
         this.camLookTarget.copy(neckPos);
 
         human.triggerFinalSwat(controller.position);
-        particles.emitSwatBurst(controller.position, 85);
+        particles.emitSwatBurst(controller.position, 90);
         audio.playSwatImpact();
         hud.setInteractPrompt('');
         hud.setNarrative(
-          'The pathogen surges into the vein as the palm crashes down. Both of you fall silent together.',
+          'The ancient blight floods his veins as his palm crushes you. For Lyra — both fall silent together.',
           'TRAGIC FINALE'
         );
       }
@@ -106,8 +120,8 @@ export class Act3Finale {
         this.isInjecting = false;
         controller.isLanded = false;
       }
-      if (dist < 1.35) {
-        hud.setInteractPrompt('HOLD [F] OR CLICK — LAND & INJECT PATHOGEN');
+      if (dist < 1.45) {
+        hud.setInteractPrompt('HOLD [F] — LAND ON NECK & INJECT PATHOGEN');
       } else {
         hud.setInteractPrompt('');
       }
