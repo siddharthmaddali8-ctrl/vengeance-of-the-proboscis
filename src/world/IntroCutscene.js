@@ -29,7 +29,10 @@ export class IntroCutscene {
     this.onComplete = null;
 
     if (this.elSkipBtn) {
-      this.elSkipBtn.addEventListener('click', () => this.finish());
+      this.elSkipBtn.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        this.finish();
+      });
     }
   }
 
