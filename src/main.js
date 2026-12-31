@@ -131,10 +131,22 @@ class VengeanceGame {
       this.controller.enabled = true;
     });
 
+    const btnReturnHouse = document.getElementById('btn-return-house');
+    if (btnReturnHouse) {
+      btnReturnHouse.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        if (this.currentAct === 2 && this.hasPathogen) {
+          this.loadAct(3);
+        }
+      });
+    }
+
     window.addEventListener('keydown', (e) => {
       if (e.code === 'KeyG' || e.code === 'Tab') {
         e.preventDefault();
         this.graphicsPanel.toggle();
+      } else if (e.code === 'KeyR' && this.currentAct === 2 && this.hasPathogen) {
+        this.loadAct(3);
       }
     });
   }
@@ -145,6 +157,9 @@ class VengeanceGame {
     document.getElementById('epilogue-overlay').classList.remove('visible');
     this.graphicsPanel.setActiveActButton(actNum);
     this.hud.setInteractPrompt('');
+
+    const btnReturn = document.getElementById('btn-return-house');
+    if (btnReturn) btnReturn.style.display = 'none';
 
     if (actNum === 1) {
       this.houseGroup.visible = true;
@@ -335,10 +350,15 @@ class VengeanceGame {
       else if (p.distanceTo(ws.pos) < 3.8) nearWaystone = ws;
     }
 
+    const btnReturn = document.getElementById('btn-return-house');
+    if (btnReturn) {
+      btnReturn.style.display = this.hasPathogen ? 'inline-block' : 'none';
+    }
+
     this.hud.setChecklist([
       { label: `Read Ancient Waystones along the trench (${wsCount}/3)`, done: wsCount === 3 },
       { label: 'Receive the Ancient Blight from Elder Vexis [F]', done: this.hasPathogen },
-      { label: 'Fly back to Arthur’s lit window to infiltrate [F]', done: false }
+      { label: 'Press [R] or click RETURN TO HOUSE to begin Act III', done: false }
     ]);
 
     const distShaman = p.distanceTo(this.act2Pilgrimage.shamanPos);
@@ -361,8 +381,8 @@ class VengeanceGame {
         this.lore.unlock('shamanRitual');
         this.pipeline.modules.particleSimulation.emitSwatBurst(this.act2Pilgrimage.shamanPos, 65);
         this.hud.setNarrative(
-          'Your proboscis glows with lethal emerald blight. Fly back across the yard to Arthur’s lit window.',
-          'RETURN TO THE LIT SUBURBAN HOUSE WINDOW FOR ACT III'
+          'Your proboscis glows with lethal emerald blight. Press [R] or click RETURN TO HOUSE anytime to begin Act III.',
+          'PRESS [R] OR CLICK "RETURN TO HOUSE" FOR THE FINAL STRIKE'
         );
       }
     } else if (this.hasPathogen && distReturn < 5.2) {
