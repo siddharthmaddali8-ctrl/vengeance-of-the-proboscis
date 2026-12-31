@@ -79,7 +79,9 @@ class VengeanceGame {
     const titleOverlay = document.getElementById('title-overlay');
     const epilogueOverlay = document.getElementById('epilogue-overlay');
 
-    document.getElementById('btn-start').addEventListener('click', () => {
+    document.getElementById('btn-start').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      if (!titleOverlay.classList.contains('visible')) return;
       this.audio.init();
       titleOverlay.classList.remove('visible');
       this.hasStarted = true;
@@ -95,6 +97,9 @@ class VengeanceGame {
           this.loadAct(1, true);
           this.controller.enabled = true;
           this.lore.unlock('prologue');
+          if (document.activeElement && document.activeElement.blur) {
+            document.activeElement.blur();
+          }
           if (this.canvas.requestPointerLock) {
             try {
               Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
@@ -104,7 +109,9 @@ class VengeanceGame {
       });
     });
 
-    document.getElementById('btn-replay').addEventListener('click', () => {
+    document.getElementById('btn-replay').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      if (!epilogueOverlay.classList.contains('visible')) return;
       epilogueOverlay.classList.remove('visible');
       this.epilogueShown = false;
       this.hasPathogen = false;
@@ -115,7 +122,9 @@ class VengeanceGame {
       this.controller.enabled = true;
     });
 
-    document.getElementById('btn-epilogue-act3').addEventListener('click', () => {
+    document.getElementById('btn-epilogue-act3').addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      if (!epilogueOverlay.classList.contains('visible')) return;
       epilogueOverlay.classList.remove('visible');
       this.epilogueShown = false;
       this.loadAct(3);
