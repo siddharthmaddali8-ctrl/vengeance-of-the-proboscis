@@ -39,17 +39,18 @@ export class RenderPipeline {
 
     // Build shared procedural textures & all 11 toggleable rendering modules
     this.textures = createProceduralTextureLibrary();
+    const godRaysMod = new GodRaysModule();
     this.modules = {
       pbrMaterials: new PBRMaterialsModule(this.textures),
-      ridgedTerrain: new RidgedTerrainModule(),
+      ridgedTerrain: new RidgedTerrainModule(this.textures),
       proceduralFoliage: new ProceduralFoliageModule(),
       particleSimulation: new ParticleSimulationModule(),
-      proceduralCity: new ProceduralCityModule(),
+      proceduralCity: new ProceduralCityModule(this.textures, godRaysMod),
       ssr: new SSRModule(),
       oceanWaves: new OceanWavesModule(),
       rayMarchedVapor: new RayMarchedVaporModule(),
       volumetricClouds: new VolumetricCloudsModule(),
-      godRays: new GodRaysModule(),
+      godRays: godRaysMod,
       anamorphicLens: new AnamorphicLensModule()
     };
 
