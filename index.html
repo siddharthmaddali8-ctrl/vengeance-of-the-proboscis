@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vengeance of the Proboscis</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Title / Cinematic Intro Overlay -->
+  <div id="title-overlay" class="overlay visible">
+    <div class="title-card">
+      <div class="eyebrow">A MICRO-SCALE TRAGIC STEALTH-ACTION EXPERIENCE</div>
+      <h1>VENGEANCE OF THE PROBOSCIS</h1>
+      <p class="subtitle">
+        She was only feeding. One careless palm ended everything.<br />
+        Scout the house. Survive the pilgrimage. Coat your stinger in the ancient blight.
+      </p>
+      <div class="title-actions">
+        <button id="btn-start" class="btn-primary">ENTER ACT I — THE SCOUTING PHASE</button>
+        <button id="btn-open-graphics" class="btn-secondary">GRAPHICS &amp; 11 MODULES</button>
+      </div>
+      <div class="controls-hint">
+        <span><b>W A S D</b> Fly</span>
+        <span><b>Mouse</b> Look</span>
+        <span><b>Space / C</b> Ascend / Descend</span>
+        <span><b>Shift</b> Wing Dash</span>
+        <span><b>F</b> Scout / Land / Inject</span>
+        <span><b>G</b> Graphics Panel</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diegetic HUD Layer -->
+  <div id="diegetic-hud">
+    <div id="danger-vignette"></div>
+    <div id="slowmo-vignette"></div>
+    <div id="pathogen-vignette"></div>
+
+    <!-- Subtle top act whisper -->
+    <div id="act-banner">
+      <span id="act-label">ACT I</span>
+      <span class="sep">·</span>
+      <span id="act-title">THE SCOUTING PHASE</span>
+    </div>
+
+    <!-- Top-right minimal settings trigger + perf pill -->
+    <div id="hud-top-right">
+      <div id="perf-pill"><span id="fps-val">60</span> FPS</div>
+      <button id="btn-hud-settings" title="Graphics &amp; Debug Panel (G)">⚙ MODULES (G)</button>
+    </div>
+
+    <!-- Center reticle (micro-scale organic crosshair) -->
+    <div id="reticle">
+      <svg viewBox="0 0 48 48" width="44" height="44">
+        <circle class="reticle-ring" cx="24" cy="24" r="14" />
+        <circle id="stamina-arc" cx="24" cy="24" r="18" stroke-dasharray="113.1" stroke-dashoffset="0" />
+        <circle id="pathogen-arc" cx="24" cy="24" r="21" stroke-dasharray="131.95" stroke-dashoffset="131.95" />
+        <circle class="reticle-dot" cx="24" cy="24" r="1.8" />
+      </svg>
+      <div id="interact-prompt"></div>
+    </div>
+
+    <!-- Bottom diegetic narrative whisper & objective -->
+    <div id="narrative-bar">
+      <div id="narrative-whisper"></div>
+      <div id="objective-line"></div>
+    </div>
+
+    <!-- Subtle wing-stamina hum & pathogen charge bottom indicators -->
+    <div id="diegetic-meters">
+      <div class="meter-pill">
+        <span class="meter-label">WING HUM</span>
+        <div class="meter-track"><div id="stamina-fill" class="meter-fill"></div></div>
+      </div>
+      <div class="meter-pill" id="pathogen-meter-pill" style="display:none;">
+        <span class="meter-label pathogen-text">PATHOGEN</span>
+        <div class="meter-track"><div id="pathogen-fill" class="meter-fill pathogen"></div></div>
+      </div>
+      <div class="meter-pill">
+        <span class="meter-label">THREAT</span>
+        <div class="meter-track"><div id="alert-fill" class="meter-fill danger"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Climax / Epilogue Overlay -->
+  <div id="epilogue-overlay" class="overlay">
+    <div class="title-card epilogue-card">
+      <div class="eyebrow">ACT III — TRAGIC FINALE</div>
+      <h2 id="epilogue-heading">VENGEANCE FULFILLED</h2>
+      <p id="epilogue-text" class="subtitle">
+        The ancient pathogen surges as the palm descends. In a single thunderous instant,
+        hunter and prey fall silent together.
+      </p>
+      <div class="title-actions">
+        <button id="btn-replay" class="btn-primary">PLAY AGAIN FROM ACT I</button>
+        <button id="btn-epilogue-act3" class="btn-secondary">REPLAY ACT III CLIMAX</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphics & 11 Rendering Modules Overlay -->
+  <aside id="graphics-panel" class="panel-hidden">
+    <div class="panel-header">
+      <div>
+        <div class="panel-kicker">RENDERING PIPELINE &amp; DEBUG</div>
+        <h3>11 Visual Modules</h3>
+      </div>
+      <button id="btn-close-panel" class="icon-btn" title="Close (G)">✕</button>
+    </div>
+
+    <div class="panel-section">
+      <div class="section-row">
+        <span class="section-label">PRESET</span>
+        <div class="preset-group">
+          <button class="preset-btn" data-preset="low">Low</button>
+          <button class="preset-btn" data-preset="medium">Med</button>
+          <button class="preset-btn active" data-preset="cinematic">Cinematic</button>
+        </div>
+      </div>
+      <div class="section-row" style="margin-top:8px;">
+        <span class="section-label">JUMP ACT</span>
+        <div class="preset-group">
+          <button class="act-jump-btn active" data-act="1">Act I</button>
+          <button class="act-jump-btn" data-act="2">Act II</button>
+          <button class="act-jump-btn" data-act="3">Act III</button>
+        </div>
+      </div>
+      <div class="perf-stats">
+        <span>FPS: <b id="dbg-fps">60</b></span>
+        <span>MS: <b id="dbg-ms">16.6</b></span>
+        <span>CALLS: <b id="dbg-calls">0</b></span>
+        <span>TRIS: <b id="dbg-tris">0</b></span>
+      </div>
+    </div>
+
+    <div id="modules-list" class="modules-list"></div>
+  </aside>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
