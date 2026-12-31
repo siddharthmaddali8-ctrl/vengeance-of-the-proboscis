@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * articulated legs, and a proboscis that glows with ancient pathogen once coated.
  */
 export class MosquitoModel {
-  constructor(pbrModule, vaporModule) {
+  constructor(pbrModule, vaporModule, withLight = true) {
     this.group = new THREE.Group();
     this.group.name = 'PlayerMosquito';
 
@@ -64,9 +64,11 @@ export class MosquitoModel {
     this.group.add(this.proboscis);
 
     // Bioluminescent pathogen tip light & toxic vapor emitter
-    this.pathogenLight = new THREE.PointLight(0x48f59b, 0, 2.2, 2);
-    this.pathogenLight.position.set(0, -0.03, -0.32);
-    this.group.add(this.pathogenLight);
+    this.pathogenLight = withLight ? new THREE.PointLight(0x48f59b, 0, 2.2, 2) : null;
+    if (this.pathogenLight) {
+      this.pathogenLight.position.set(0, -0.03, -0.32);
+      this.group.add(this.pathogenLight);
+    }
 
     if (vaporModule) {
       this.stingerVapor = vaporModule.createVaporVolume({
@@ -124,13 +126,13 @@ export class MosquitoModel {
       this.proboscisMat.color.setHex(0x64ffb2);
       this.proboscisMat.emissive.setHex(0x2cf28c);
       this.proboscisMat.emissiveIntensity = 2.4;
-      this.pathogenLight.intensity = 1.6;
+      if (this.pathogenLight) this.pathogenLight.intensity = 1.6;
       if (this.stingerVapor) this.stingerVapor.visible = true;
     } else {
       this.proboscisMat.color.setHex(0x1a1513);
       this.proboscisMat.emissive.setHex(0x000000);
       this.proboscisMat.emissiveIntensity = 0.0;
-      this.pathogenLight.intensity = 0;
+      if (this.pathogenLight) this.pathogenLight.intensity = 0;
       if (this.stingerVapor) this.stingerVapor.visible = false;
     }
   }
@@ -150,7 +152,7 @@ export class MosquitoModel {
     if (this.hasPathogen) {
       const pulse = 1.9 + Math.sin(elapsed * 5.2) * 0.65;
       this.proboscisMat.emissiveIntensity = pulse;
-      this.pathogenLight.intensity = 1.2 + Math.sin(elapsed * 5.2) * 0.45;
+      if (this.pathogenLight) this.pathogenLight.intensity = 1.2 + Math.sin(elapsed * 5.2) * 0.45;
     }
   }
 }
