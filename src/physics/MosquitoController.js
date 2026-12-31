@@ -44,6 +44,9 @@ export class MosquitoController {
 
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (this.enabled && (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown' || e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+        e.preventDefault();
+      }
       this.keys.add(e.code);
     });
     window.addEventListener('keyup', (e) => {
