@@ -9,6 +9,7 @@ import { HazardsManager } from './entities/Hazards.js';
 import { Act1House } from './world/Act1House.js';
 import { Act2Pilgrimage } from './world/Act2Pilgrimage.js';
 import { Act3Finale } from './world/Act3Finale.js';
+import { IntroCutscene } from './world/IntroCutscene.js';
 import { DiegeticHUD } from './ui/DiegeticHUD.js';
 import { GraphicsPanel } from './ui/GraphicsPanel.js';
 
@@ -51,8 +52,9 @@ class VengeanceGame {
     this.act2Pilgrimage.group.visible = false;
     this.scene.add(this.act2Pilgrimage.group);
 
-    // Act III Finale controller
+    // Act III Finale & Opening Intro Cutscene
     this.act3Finale = new Act3Finale();
+    this.introCutscene = new IntroCutscene(this.scene, this.pipeline.modules.pbrMaterials);
 
     // State
     this.currentAct = 1;
@@ -81,13 +83,25 @@ class VengeanceGame {
       this.audio.init();
       titleOverlay.classList.remove('visible');
       this.hasStarted = true;
-      this.controller.enabled = true;
-      this.lore.unlock('prologue');
-      if (this.canvas.requestPointerLock) {
-        try {
-          Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
-        } catch {}
-      }
+      this.loadAct(1, true);
+      // Play the 4-shot opening grief & revenge cutscene before Act I gameplay starts!
+      this.introCutscene.start({
+        human: this.human,
+        act1House: this.act1House,
+        controller: this.controller,
+        onComplete: () => {
+          this.human.setBeaconsVisible(true);
+          if (this.act1House.lyraCorpse) this.act1House.lyraCorpse.visible = true;
+          this.loadAct(1, true);
+          this.controller.enabled = true;
+          this.lore.unlock('prologue');
+          if (this.canvas.requestPointerLock) {
+            try {
+              Promise.resolve(this.canvas.requestPointerLock()).catch(() => {});
+            } catch {}
+          }
+        }
+      });
     });
 
     document.getElementById('btn-replay').addEventListener('click', () => {
@@ -364,6 +378,28 @@ class VengeanceGame {
 
     let timeScale = 1.0;
     let climaxBoost = 0.0;
+
+    // If opening cinematic cutscene is playing, drive cutscene cameras & actors
+    if (this.introCutscene.active) {
+      this.introCutscene.update(rawDt, this.elapsed, {
+        camera: this.camera,
+        human: this.human,
+        act1House: this.act1House,
+        controller: this.controller,
+        particles: this.pipeline.modules.particleSimulation,
+        audio: this.audio
+      });
+      this.pipeline.update(rawDt, this.elapsed, {
+        playerPosition: this.controller.model.group.position,
+        playerSpeed: 1.5,
+        cameraPosition: this.camera.position,
+        hasPathogen: false,
+        climaxBoost: 0.25,
+        dangerPulse: 0
+      });
+      this.pipeline.render(this.scene, this.camera);
+      return;
+    }
 
     if (this.currentAct === 1) {
       this._updateAct1(rawDt, this.elapsed);
