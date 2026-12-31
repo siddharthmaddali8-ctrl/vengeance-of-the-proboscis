@@ -149,6 +149,90 @@ html, body {
   margin-right: 4px;
 }
 
+/* Opening Cinematic Cutscene Overlay */
+#cutscene-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+}
+
+#cutscene-overlay.active {
+  opacity: 1;
+}
+
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: rgba(4, 5, 8, 0.96);
+  z-index: 36;
+  transition: transform 0.6s ease;
+}
+
+.cinema-bar.top {
+  top: 0;
+  height: 11vh;
+  transform: translateY(-100%);
+}
+
+.cinema-bar.bottom {
+  bottom: 0;
+  height: 16vh;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 24px;
+  transform: translateY(100%);
+}
+
+#cutscene-overlay.active .cinema-bar.top,
+#cutscene-overlay.active .cinema-bar.bottom {
+  transform: translateY(0);
+}
+
+#cutscene-tag {
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  color: var(--accent-amber);
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+
+#cutscene-subtitle {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: clamp(14px, 1.8vw, 19px);
+  color: #f6efe2;
+  text-align: center;
+  max-width: 780px;
+  line-height: 1.45;
+}
+
+#btn-skip-cutscene {
+  pointer-events: auto;
+  position: absolute;
+  right: 22px;
+  bottom: 16px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ddd6c8;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 6px 12px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  border-radius: 3px;
+}
+
+#btn-skip-cutscene:hover {
+  background: rgba(226, 162, 79, 0.25);
+  color: #fff;
+}
+
 /* Diegetic HUD */
 #diegetic-hud {
   position: fixed;
