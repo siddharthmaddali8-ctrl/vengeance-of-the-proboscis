@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 
-// Fast deterministic 2D value noise for ridged multifractal terrain
 function hash2(x, y) {
   const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
   return n - Math.floor(n);
@@ -40,15 +39,16 @@ export function ridgedMultifractal(x, z, octaves = 5) {
 }
 
 /**
- * Module 2: Ridged Fractal Terrain
- * Generates exterior garden banks, mud trenches, drainage channels, and shrine rock
- * formations with ridged multifractal noise and dynamic detail scaling.
+ * Module 2: Ridged Fractal Terrain (Wet Swamp Mud & Sludge PBR)
+ * Generates exterior garden banks, slick mud trenches, flooded drainage channels,
+ * and shrine rock formations using ridged multifractal noise + PBR mud/sludge maps.
  */
 export class RidgedTerrainModule {
-  constructor() {
+  constructor(textures) {
     this.id = 'ridgedTerrain';
     this.enabled = true;
     this.scale = 1.0;
+    this.textures = textures;
     this.group = new THREE.Group();
     this.group.name = 'RidgedFractalTerrain';
     this.mesh = null;
@@ -60,21 +60,17 @@ export class RidgedTerrainModule {
   sampleHeight(x, z) {
     const ridge = ridgedMultifractal(x, z, 5);
 
-    // Carve a central flooded drainage channel leading from house (z=28) toward Shrine (z=-32)
     const channelCenter = Math.sin(z * 0.09) * 5.2;
     const distFromChannel = Math.abs(x - channelCenter);
     const channelMask = THREE.MathUtils.smoothstep(distFromChannel, 2.2, 8.5);
 
-    // Circular shrine basin depression around (0, -32)
     const shrineDist = Math.hypot(x, z + 32);
     const shrineBasin = THREE.MathUtils.smoothstep(shrineDist, 6.5, 14.0);
     const shrinePedestal = Math.exp(-Math.pow(shrineDist / 3.4, 2)) * 1.45;
 
-    // Garden banks rise on the left/right edges
     const bankRise = Math.pow(Math.min(1, Math.abs(x) / 42), 1.8) * 6.5;
 
     let h = (ridge * 3.8 * channelMask + bankRise) * shrineBasin + shrinePedestal - 1.35;
-    // Lower the drainage floor slightly below water level (-0.55)
     if (distFromChannel < 3.6 && shrineDist > 7.5) {
       h -= (1.0 - distFromChannel / 3.6) * 0.95;
     }
@@ -91,9 +87,11 @@ export class RidgedTerrainModule {
     const colors = new Float32Array(pos.count * 3);
     this.basePositions = new Float32Array(pos.count);
 
-    const mudColor = new THREE.Color(0x28211b);
-    const mossColor = new THREE.Color(0x2e4229);
-    const rockColor = new THREE.Color(0x4a4f55);
+    // Vertex color tinting multiplied over the rich PBR wet mud/sludge texture
+    const sludgeColor = new THREE.Color(0x524c38); // Wet algae-brown swamp sludge near water
+    const mudColor = new THREE.Color(0x7c6852);    // Rich dark wet bog mud
+    const mossColor = new THREE.Color(0x6e8554);   // Damp mossy garden banks
+    const rockColor = new THREE.Color(0x889098);   // Wet rocky shrine ridges
     const tmp = new THREE.Color();
 
     for (let i = 0; i < pos.count; i++) {
@@ -103,12 +101,14 @@ export class RidgedTerrainModule {
       this.basePositions[i] = h;
       pos.setY(i, h * this.scale);
 
-      if (h < -0.3) {
-        tmp.copy(mudColor);
-      } else if (h < 1.6) {
-        tmp.copy(mudColor).lerp(mossColor, (h + 0.3) / 1.9);
+      if (h < -0.35) {
+        tmp.copy(sludgeColor);
+      } else if (h < 0.35) {
+        tmp.copy(sludgeColor).lerp(mudColor, (h + 0.35) / 0.7);
+      } else if (h < 1.8) {
+        tmp.copy(mudColor).lerp(mossColor, (h - 0.35) / 1.45);
       } else {
-        tmp.copy(mossColor).lerp(rockColor, Math.min(1, (h - 1.6) / 3.4));
+        tmp.copy(mossColor).lerp(rockColor, Math.min(1, (h - 1.8) / 3.2));
       }
       colors[i * 3] = tmp.r;
       colors[i * 3 + 1] = tmp.g;
@@ -118,10 +118,17 @@ export class RidgedTerrainModule {
     geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     geom.computeVertexNormals();
 
-    const mat = new THREE.MeshStandardMaterial({
+    // Physical wet-mud PBR material with normal bump, roughness map & slick wet clearcoat!
+    const mat = new THREE.MeshPhysicalMaterial({
       vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.04
+      map: this.textures ? this.textures.mudMap : null,
+      normalMap: this.textures ? this.textures.mudNormal : null,
+      normalScale: new THREE.Vector2(1.6, 1.6),
+      roughnessMap: this.textures ? this.textures.mudRoughness : null,
+      roughness: 0.72,
+      metalness: 0.08,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.22
     });
 
     this.mesh = new THREE.Mesh(geom, mat);
